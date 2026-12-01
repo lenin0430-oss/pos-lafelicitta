@@ -27,7 +27,13 @@ export default function BotonCobrarPoint({ ventaId, monto, onPagado, disparo }: 
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 
+  // Solo cobra cuando «disparo» CAMBIA mientras el componente está visible (se tocó Débito/Crédito).
+  // El valor con que se monta se ignora: si no, al abrir el cobro de la venta siguiente se enviaba
+  // el monto al Point aunque luego se eligiera Efectivo o Transferencia.
+  const disparoInicial = useRef(disparo);
   useEffect(() => {
+    if (disparo === disparoInicial.current) return;
+    disparoInicial.current = disparo;
     if (disparo && disparo > 0 && !(estado !== null && !FINALES.includes(estado))) cobrar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [disparo]);

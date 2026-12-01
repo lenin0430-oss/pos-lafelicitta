@@ -565,6 +565,7 @@ export default function CajaPage() {
     setNumeroComanda(null)
     gestorComanda.cerrar() // «Comanda nueva»: la siguiente usa otra clave aunque lleve los mismos productos
     setModalCobro(false)
+    setDisparoPoint(0)
     setTabMovil('menu')
     setPropinaMonto('')
     setPropinaEmpleado('')
