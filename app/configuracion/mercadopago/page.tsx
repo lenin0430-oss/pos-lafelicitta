@@ -48,6 +48,15 @@ export default function ConfigMercadoPago() {
       {info?.conectado && (
         <>
           <p>Cuenta conectada ✅</p>
+          {!info.elegido && <p style={{ color: "crimson" }}><strong>Falta elegir el Point.</strong> Toca «Usar este Point» y luego «Activar cobro desde MesaPOS».</p>}
+          <a href="/api/mp/conectar">
+            <button>Cambiar cuenta de Mercado Pago</button>
+          </a>
+          <p style={{ fontSize: 13 }}>
+            Para cambiar de cuenta, primero cierra sesión en mercadopago.cl en este navegador
+            (o abre el POS en una ventana de incógnito, entra como admin y vuelve aquí) y luego
+            entra en Mercado Pago con la cuenta dueña del Point.
+          </p>
           <h2>Tus Point</h2>
           {(info.terminales ?? []).length === 0 && <p>No encontramos Point en tu cuenta.</p>}
           {(info.terminales ?? []).map((t) => (

@@ -27,19 +27,26 @@ export async function GET(req: Request) {
 
   try {
     const token = await canjearCodigo(code, guardado.verifier);
+    const db = supabaseAdmin();
+    const { data: anterior } = await db
+      .from("mp_cuentas").select("mp_user_id, terminal_id")
+      .eq("restaurante_id", guardado.restauranteId).maybeSingle();
     await guardarCuenta(guardado.restauranteId, token);
 
-    // Si el restaurante tiene un solo Point, lo dejamos seleccionado automáticamente.
+    // Point de la cuenta recién conectada.
     const r = await mpFetch(guardado.restauranteId, "/terminals/v1/list?limit=50");
-    if (r.ok) {
-      const terminales = (await r.json())?.data?.terminals ?? [];
-      if (terminales.length === 1) {
-        await supabaseAdmin()
-          .from("mp_cuentas")
-          .update({ terminal_id: terminales[0].id })
-          .eq("restaurante_id", guardado.restauranteId);
-      }
-    }
+    const terminales: { id: string }[] = r.ok ? (await r.json())?.data?.terminals ?? [] : [];
+
+    // El Point guardado solo se conserva si sigue perteneciendo a la cuenta conectada.
+    // Al cambiar de cuenta, el Point anterior queda en la otra cuenta y los cobros se irían a esa máquina.
+    const sigue = !!anterior?.terminal_id && terminales.some((t) => t.id === anterior.terminal_id);
+    const cambioDeCuenta = !!anterior && String(anterior.mp_user_id) !== String(token.user_id);
+    let terminalId: string | null = sigue && !cambioDeCuenta ? anterior!.terminal_id : null;
+    // Si la cuenta tiene un solo Point, lo dejamos seleccionado automáticamente.
+    if (!terminalId && terminales.length === 1) terminalId = terminales[0].id;
+    await db.from("mp_cuentas")
+      .update({ terminal_id: terminalId, updated_at: new Date().toISOString() })
+      .eq("restaurante_id", guardado.restauranteId);
     return volver("ok");
   } catch (e) {
     console.error("Callback OAuth MP:", e);
