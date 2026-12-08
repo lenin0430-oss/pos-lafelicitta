@@ -10,6 +10,7 @@ import { componerCliente } from '@/lib/clienteAbono'
 import SesionBar from '@/components/SesionBar'
 import AvisoConsumos, { EVENTO_CONSUMOS } from '@/components/AvisoConsumos'
 import AvisoPrestamos from '@/components/AvisoPrestamos'
+import AvisoArriendo from '@/components/AvisoArriendo'
 import BotonCobrarPoint from '@/components/BotonCobrarPoint'
 import { useEmpresaNombre } from '@/lib/useEmpresaNombre'
 import { useEmpresaLogo } from '@/lib/useEmpresaLogo'
@@ -840,6 +841,7 @@ export default function CajaPage() {
               ))}
             </div>
           )}
+      <AvisoArriendo />
       {turnoAbierto === false && (
         <div role="alert" style={{ background: 'var(--red)', color: '#fff', padding: '8px 14px', fontSize: 14, fontWeight: 600, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>Sin turno abierto: no se puede cobrar (sí puedes tomar comandas).</span>
