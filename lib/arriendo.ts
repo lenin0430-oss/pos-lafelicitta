@@ -9,6 +9,9 @@ export const ARRIENDO = {
 
 const DIA = 86400000;
 
+// La cuota del día D se transfiere después del cierre: vence a las 12:00 (Chile) del día D+1.
+export const HORAS_GRACIA = 12;
+
 // Fecha YYYY-MM-DD en hora de Chile.
 export function fechaChile(d: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
@@ -20,7 +23,7 @@ export type EstadoArriendo = {
   cuota: number;
   desde: string;
   hoy: string;
-  dias: number;          // días que corresponden pagar, incluido hoy
+  dias: number;          // cuotas ya vencidas (días anteriores pasado el plazo)
   esperado: number;      // dias * cuota
   pagado: number;        // suma de pagos registrados
   pendiente: number;     // lo que falta para estar al día (incluye hoy)
@@ -29,8 +32,13 @@ export type EstadoArriendo = {
   ultimoPago: string | null;
 };
 
-export function calcularArriendo(pagos: { monto: number; fecha: string }[], hoy: string, cfg = ARRIENDO): EstadoArriendo {
-  const dias = hoy < cfg.desde ? 0 : diasEntre(cfg.desde, hoy) + 1;
+// Último día cuya cuota ya venció, expresado como "límite": vencen los días D con D < limite.
+export function limiteVencimiento(ahora: Date = new Date()): string {
+  return fechaChile(new Date(ahora.getTime() - HORAS_GRACIA * 3600000));
+}
+
+export function calcularArriendo(pagos: { monto: number; fecha: string }[], hoy: string, limite: string, cfg = ARRIENDO): EstadoArriendo {
+  const dias = limite <= cfg.desde ? 0 : diasEntre(cfg.desde, limite);
   const esperado = dias * cfg.cuotaDiaria;
   const pagado = pagos.reduce((s, p) => s + (Number(p.monto) || 0), 0);
   const pendiente = Math.max(0, esperado - pagado);
