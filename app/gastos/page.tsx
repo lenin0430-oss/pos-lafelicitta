@@ -17,7 +17,21 @@ type Gasto = {
   created_at: string
 }
 
-const CATEGORIAS = ['Ingredientes / Insumos', 'Sueldos', 'Servicios', 'Varios']
+type Comprobante = {
+  id: string
+  gasto_id: string | null
+  numero_operacion: string | null
+  monto: number | null
+  fecha_pago: string | null
+  nota: string | null
+  nombre_archivo: string | null
+  tipo_mime: string | null
+  subido_por: string | null
+  created_at: string
+  gasto?: { descripcion: string; monto: number; categoria: string; created_at: string } | null
+}
+
+const CATEGORIAS = ['Ingredientes / Insumos', 'Arriendo', 'Sueldos', 'Servicios', 'Varios']
 const ADMIN_PIN = '0000'
 
 export default function GastosPage() {
@@ -42,6 +56,21 @@ export default function GastosPage() {
   const [filtroFecha, setFiltroFecha] = useState(new Date().toISOString().split('T')[0])
   const [filtroCategoria, setFiltroCategoria] = useState('todas')
   const [filtroCajero, setFiltroCajero] = useState('todos')
+
+  // Comprobantes (solo admin): adjuntos por gasto, búsqueda y visor
+  const [comps, setComps] = useState<Record<string, Comprobante[]>>({})
+  const [archivoForm, setArchivoForm] = useState<File | null>(null)
+  const [opForm, setOpForm] = useState('')
+  const [adjuntarA, setAdjuntarA] = useState<Gasto | null>(null)
+  const [adjArchivo, setAdjArchivo] = useState<File | null>(null)
+  const [adjOp, setAdjOp] = useState('')
+  const [adjMonto, setAdjMonto] = useState('')
+  const [adjFecha, setAdjFecha] = useState('')
+  const [subiendo, setSubiendo] = useState(false)
+  const [busqueda, setBusqueda] = useState('')
+  const [resultados, setResultados] = useState<Comprobante[] | null>(null)
+  const [buscando, setBuscando] = useState(false)
+  const [visor, setVisor] = useState<{ url: string; nombre: string; pdf: boolean; c: Comprobante } | null>(null)
 
   const sesion = getSesion()
   const isAdmin = esAdmin()
@@ -92,6 +121,66 @@ export default function GastosPage() {
     const { data } = await query
     setGastos(data || [])
     setCargando(false)
+    if (esAdmin()) cargarComprobantes((data || []).map((g: Gasto) => g.id))
+  }
+
+  async function cargarComprobantes(ids: string[]) {
+    if (ids.length === 0) { setComps({}); return }
+    try {
+      const r = await fetch('/api/comprobantes?gastos=' + ids.join(','), { credentials: 'same-origin', cache: 'no-store' })
+      const j = await r.json().catch(() => null)
+      if (!r.ok || !j?.ok) return
+      const m: Record<string, Comprobante[]> = {}
+      for (const c of j.comprobantes as Comprobante[]) if (c.gasto_id) (m[c.gasto_id] ||= []).push(c)
+      setComps(m)
+    } catch { /* sin conexión */ }
+  }
+
+  async function subirArchivo(gastoId: string, archivo: File, extra: { numero_operacion?: string; monto?: string; fecha_pago?: string }) {
+    if (archivo.size > 5 * 1024 * 1024) return 'El archivo supera 5 MB'
+    const fd = new FormData()
+    fd.append('archivo', archivo)
+    fd.append('gasto_id', gastoId)
+    if (extra.numero_operacion) fd.append('numero_operacion', extra.numero_operacion)
+    if (extra.monto) fd.append('monto', extra.monto)
+    if (extra.fecha_pago) fd.append('fecha_pago', extra.fecha_pago)
+    try {
+      const r = await fetch('/api/comprobantes', { method: 'POST', credentials: 'same-origin', body: fd })
+      const j = await r.json().catch(() => null)
+      return r.ok && j?.ok ? null : (j?.error || 'No se pudo subir el comprobante')
+    } catch { return 'Sin conexión con el servidor' }
+  }
+
+  async function confirmarAdjuntar() {
+    if (!adjuntarA || !adjArchivo) { mostrarMensaje('Elige la foto o PDF del comprobante', 'err'); return }
+    setSubiendo(true)
+    const err = await subirArchivo(adjuntarA.id, adjArchivo, { numero_operacion: adjOp.trim(), monto: adjMonto, fecha_pago: adjFecha })
+    setSubiendo(false)
+    if (err) { mostrarMensaje(err, 'err'); return }
+    mostrarMensaje('Comprobante guardado ✓', 'ok')
+    setAdjuntarA(null); setAdjArchivo(null); setAdjOp(''); setAdjMonto(''); setAdjFecha('')
+    cargarComprobantes(gastos.map(g => g.id))
+  }
+
+  async function verComprobante(c: Comprobante) {
+    try {
+      const r = await fetch('/api/comprobantes?ver=' + c.id, { credentials: 'same-origin', cache: 'no-store' })
+      const j = await r.json().catch(() => null)
+      if (!r.ok || !j?.ok) { mostrarMensaje(j?.error || 'No se pudo abrir', 'err'); return }
+      setVisor({ url: j.url, nombre: j.nombre || 'comprobante', pdf: c.tipo_mime === 'application/pdf', c })
+    } catch { mostrarMensaje('Sin conexión con el servidor', 'err') }
+  }
+
+  async function buscar() {
+    if (busqueda.trim().length < 2) { mostrarMensaje('Escribe al menos 2 letras o números', 'err'); return }
+    setBuscando(true)
+    try {
+      const r = await fetch('/api/comprobantes?q=' + encodeURIComponent(busqueda.trim()), { credentials: 'same-origin', cache: 'no-store' })
+      const j = await r.json().catch(() => null)
+      if (r.ok && j?.ok) setResultados(j.comprobantes)
+      else mostrarMensaje(j?.error || 'No se pudo buscar', 'err')
+    } catch { mostrarMensaje('Sin conexión con el servidor', 'err') }
+    setBuscando(false)
   }
 
   function mostrarMensaje(txt: string, tipo: 'ok'|'err') {
@@ -115,7 +204,12 @@ export default function GastosPage() {
     if (!r.ok || !data?.ok) {
       mostrarMensaje('Error: ' + (data?.error || 'no se pudo registrar el gasto'), 'err')
     } else {
-      mostrarMensaje('Gasto registrado', 'ok')
+      if (archivoForm && data.id) {
+        const err = await subirArchivo(data.id, archivoForm, { numero_operacion: opForm.trim(), monto: String(mon) })
+        mostrarMensaje(err ? 'Gasto registrado, pero el comprobante falló: ' + err : 'Gasto y comprobante registrados ✓', err ? 'err' : 'ok')
+      } else mostrarMensaje('Gasto registrado', 'ok')
+      setArchivoForm(null)
+      setOpForm('')
       setCategoria('Ingredientes / Insumos')
       setDescripcion('')
       setMonto('')
@@ -231,6 +325,15 @@ export default function GastosPage() {
                   style={{ flex: '1 1 30%', padding: '10px', borderRadius: 8, cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 13, border: '1px solid ' + (activo ? 'var(--gold)' : 'var(--border)'), background: activo ? 'var(--gold)' : 'transparent', color: activo ? 'var(--on-accent)' : 'var(--muted)', fontWeight: activo ? 700 : 400 }}>{label}</button>
               })}
             </div>
+            {isAdmin && (
+              <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <label style={{ ...inp, cursor: 'pointer', fontSize: 13, color: archivoForm ? 'var(--green)' : 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  📎 {archivoForm ? archivoForm.name : 'Adjuntar comprobante'}
+                  <input type="file" accept="image/*,application/pdf" onChange={e => setArchivoForm(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+                </label>
+                <input value={opForm} onChange={e => setOpForm(e.target.value)} maxLength={41} placeholder="N.º operación (opcional)" style={{ ...inp, fontSize: 13 }} />
+              </div>
+            )}
             {pagoTrabajador && (
               <div style={{ marginTop: 10 }}>
                 <input list="lista-pagado-por" value={pagadoPor} onChange={e => setPagadoPor(e.target.value)} maxLength={60} placeholder="Nombre del trabajador (ej: Adriana Cáceres)" style={inp} />
@@ -287,6 +390,32 @@ export default function GastosPage() {
           </div>
         )}
 
+        {/* Buscar comprobantes (solo admin) */}
+        {isAdmin && (
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 16, marginBottom: 16 }}>
+            <div style={{ fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase' as const, marginBottom: 10 }}>📎 Buscar comprobante</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input value={busqueda} onChange={e => setBusqueda(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') buscar() }}
+                placeholder="N.º de operación, nombre o descripción (ej: Renata)" style={{ ...inp, fontSize: 13 }} />
+              <button onClick={buscar} disabled={buscando} style={{ padding: '0 16px', borderRadius: 8, border: 'none', background: 'var(--gold)', color: 'var(--on-accent)', fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font)' }}>{buscando ? '...' : 'Buscar'}</button>
+            </div>
+            {resultados && (
+              <div style={{ marginTop: 10 }}>
+                {resultados.length === 0 ? <div style={{ fontSize: 13, color: 'var(--muted)', padding: '8px 0' }}>Sin comprobantes para esa búsqueda</div> : resultados.map(c => (
+                  <div key={c.id} onClick={() => verComprobante(c)} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderTop: '1px solid var(--border)', cursor: 'pointer' }}>
+                    <div>
+                      <div style={{ fontSize: 13 }}>{c.gasto?.descripcion || 'Gasto eliminado'}</div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)' }}>{c.numero_operacion ? '#' + c.numero_operacion + ' · ' : ''}{c.fecha_pago || (c.gasto ? new Date(c.gasto.created_at).toLocaleDateString('es-CL') : '')}</div>
+                    </div>
+                    <div style={{ fontFamily: 'var(--mono)', color: 'var(--gold)', fontWeight: 700, whiteSpace: 'nowrap' }}>📎 {fmt(c.monto ?? c.gasto?.monto ?? 0)}</div>
+                  </div>
+                ))}
+                <button onClick={() => { setResultados(null); setBusqueda('') }} style={{ marginTop: 6, background: 'transparent', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 12 }}>Cerrar búsqueda</button>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Filtros */}
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 16, marginBottom: 16 }}>
           <div style={{ fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase' as const, marginBottom: 12 }}>Filtros</div>
@@ -300,6 +429,7 @@ export default function GastosPage() {
               <select value={filtroCategoria} onChange={e => setFiltroCategoria(e.target.value)} style={{ ...inp, fontSize: 12 }}>
                 <option value="todas">Todas</option>
                 <option value="ingredientes">Ingredientes</option>
+                <option value="arriendo">Arriendo</option>
                 <option value="sueldos">Sueldos</option>
                 <option value="servicios">Servicios</option>
                 <option value="varios">Varios</option>
@@ -338,6 +468,9 @@ export default function GastosPage() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontFamily: 'var(--mono)', color: g.monto >= 10000 ? 'var(--warning)' : 'var(--gold)', fontWeight: 700 }}>{fmt(g.monto)}</span>
+                {isAdmin && (comps[g.id]?.length
+                  ? <button onClick={() => verComprobante(comps[g.id][0])} title="Ver comprobante" style={{ background: 'transparent', border: '1px solid var(--green)', borderRadius: 6, color: 'var(--green)', cursor: 'pointer', fontSize: 13, padding: '2px 6px' }}>📎{comps[g.id].length > 1 ? comps[g.id].length : ''}</button>
+                  : <button onClick={() => { setAdjuntarA(g); setAdjMonto(String(g.monto)) }} title="Adjuntar comprobante" style={{ background: 'transparent', border: '1px dashed var(--border)', borderRadius: 6, color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 6px' }}>+📎</button>)}
                 {isAdmin && (
                   <button onClick={() => eliminarGasto(g.id)} style={{ background: 'transparent', border: 'none', color: 'var(--red)', cursor: 'pointer', fontSize: 15 }}>x</button>
                 )}
@@ -347,6 +480,49 @@ export default function GastosPage() {
         </div>
 
       </div>
+
+      {/* Adjuntar comprobante a un gasto existente */}
+      {adjuntarA && (
+        <div onClick={() => !subiendo && setAdjuntarA(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 20, width: '100%', maxWidth: 420, fontFamily: 'var(--font)' }}>
+            <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Adjuntar comprobante</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14 }}>{adjuntarA.descripcion} · {fmt(adjuntarA.monto)}</div>
+            <label style={{ ...inp, display: 'block', cursor: 'pointer', marginBottom: 10, color: adjArchivo ? 'var(--green)' : 'var(--muted)', fontSize: 13 }}>
+              📎 {adjArchivo ? adjArchivo.name : 'Elegir foto o PDF'}
+              <input type="file" accept="image/*,application/pdf" onChange={e => setAdjArchivo(e.target.files?.[0] || null)} style={{ display: 'none' }} />
+            </label>
+            <input value={adjOp} onChange={e => setAdjOp(e.target.value)} maxLength={41} placeholder="N.º de operación (ej: 194042702952)" style={{ ...inp, marginBottom: 10, fontSize: 13 }} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 14 }}>
+              <input type="number" value={adjMonto} onChange={e => setAdjMonto(e.target.value)} placeholder="Monto pagado" style={{ ...inp, fontSize: 13 }} />
+              <input type="date" value={adjFecha} onChange={e => setAdjFecha(e.target.value)} style={{ ...inp, fontSize: 13 }} />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <button onClick={() => setAdjuntarA(null)} disabled={subiendo} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font)' }}>Cancelar</button>
+              <button onClick={confirmarAdjuntar} disabled={subiendo || !adjArchivo} style={{ padding: 12, borderRadius: 10, border: 'none', background: 'var(--gold)', color: 'var(--on-accent)', fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font)', opacity: adjArchivo ? 1 : 0.5 }}>{subiendo ? 'Subiendo...' : 'Guardar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Visor de comprobante */}
+      {visor && (
+        <div onClick={() => setVisor(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'var(--surface)', borderRadius: 14, padding: 14, width: '100%', maxWidth: 520, maxHeight: '92vh', display: 'flex', flexDirection: 'column', fontFamily: 'var(--font)' }}>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+              {visor.c.numero_operacion ? 'Operación #' + visor.c.numero_operacion + ' · ' : ''}{visor.c.monto ? fmt(visor.c.monto) + ' · ' : ''}{visor.c.fecha_pago || ''} · subido por {visor.c.subido_por || '—'}
+            </div>
+            <div style={{ flex: 1, overflow: 'auto', textAlign: 'center' }}>
+              {visor.pdf
+                ? <iframe src={visor.url} style={{ width: '100%', height: '70vh', border: 'none' }} />
+                : <img src={visor.url} alt="Comprobante" style={{ maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 }}>
+              <a href={visor.url} target="_blank" rel="noopener noreferrer" download={visor.nombre} style={{ padding: 12, borderRadius: 10, background: 'var(--gold)', color: 'var(--on-accent)', fontWeight: 700, textAlign: 'center', textDecoration: 'none' }}>Abrir / descargar</a>
+              <button onClick={() => setVisor(null)} style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font)' }}>Cerrar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </AuthGuard>
   )
 }

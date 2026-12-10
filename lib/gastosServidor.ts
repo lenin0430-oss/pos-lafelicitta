@@ -5,7 +5,7 @@ import { consumirAprobacion, huellaGasto } from "./aprobaciones";
 import { gastoRequiereAprobacion, validarGasto } from "./reglasNegocio";
 
 type Db = { from: (t: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any };
-export type RespGasto = { status: number; body: { ok: boolean; error?: string } };
+export type RespGasto = { status: number; body: { ok: boolean; error?: string; id?: string } };
 
 export async function registrarGasto(db: Db, s: { rol: "admin" | "garzon"; empresa_id: string; nombre: string }, b: unknown): Promise<RespGasto> {
   const g = validarGasto(b);
@@ -17,9 +17,9 @@ export async function registrarGasto(db: Db, s: { rol: "admin" | "garzon"; empre
     if (!usada) return { status: 403, body: { ok: false, error: "Este gasto requiere la aprobación vigente de un administrador" } };
   }
   // El turno lo asigna la base al insertar (trigger, serializado con el cierre): no se lee aparte ni se envía apertura_id.
-  const { error } = await db.from("gastos").insert({ empresa_id: s.empresa_id, categoria: cat, descripcion, monto, cajero: s.nombre, afecto_caja, ...(pagado_por ? { pagado_por } : {}), created_at: new Date().toISOString() });
+  const { data, error } = await db.from("gastos").insert({ empresa_id: s.empresa_id, categoria: cat, descripcion, monto, cajero: s.nombre, afecto_caja, ...(pagado_por ? { pagado_por } : {}), created_at: new Date().toISOString() }).select("id").single();
   if (error) return { status: 500, body: { ok: false, error: "No se pudo registrar el gasto" } };
-  return { status: 200, body: { ok: true } };
+  return { status: 200, body: { ok: true, id: data?.id } };
 }
 
 // Deuda con trabajadores que pagaron gastos con su dinero (migración 13).
