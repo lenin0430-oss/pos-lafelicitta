@@ -355,7 +355,7 @@ export default function GastosPage() {
             <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>Gasto de {fmt(gastosPendiente?.monto || 0)} requiere autorizacion</div>
             <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 16 }}>Ingresa el PIN del administrador para continuar</div>
             <input type="password" value={pinAdmin} onChange={e => setPinAdmin(e.target.value)}
-              placeholder="PIN admin" maxLength={4} style={{ ...inp, marginBottom: 12, letterSpacing: 4, fontSize: 20, textAlign: 'center' as const }} />
+              placeholder="PIN admin" maxLength={8} style={{ ...inp, marginBottom: 12, letterSpacing: 4, fontSize: 20, textAlign: 'center' as const }} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <button onClick={() => { setEsperandoPin(false); setPinAdmin(''); setGastoPendiente(null) }}
                 style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--muted)', cursor: 'pointer', fontFamily: 'var(--font)' }}>
