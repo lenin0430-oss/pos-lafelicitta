@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 
-export type Rol = 'admin' | 'garzon'
+import { esGestor, type Rol } from './roles'
+export type { Rol }
 
 export interface Sesion {
   rol: Rol
@@ -43,6 +44,11 @@ export function cerrarSesion() {
 
 export function esAdmin(): boolean {
   return getSesion()?.rol === 'admin'
+}
+
+// Admin o encargado: puede llevar el local (turnos, gastos, comprobantes).
+export function puedeGestionar(): boolean {
+  return esGestor(getSesion()?.rol)
 }
 
 export function getEmpresaId(): string | null {

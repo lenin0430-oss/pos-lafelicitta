@@ -17,6 +17,17 @@ const LINKS_ADMIN = [
   { href: '/stock', label: '📦 Stock' },
   { href: '/cierre', label: '🔒 Cierre' },
   { href: '/configuracion/mercadopago', label: '💳 Mercado Pago' },
+  { href: '/usuarios', label: '👥 Usuarios' },
+]
+
+const LINKS_ENCARGADO = [
+  { href: '/', label: '🧾 Caja' },
+  { href: '/cocina', label: '🍳 Cocina' },
+  { href: '/por-cobrar', label: '🧾 Por cobrar' },
+  { href: '/consumos', label: '🍽️ Consumos' },
+  { href: '/gastos', label: '💸 Gastos' },
+  { href: '/propinas', label: '💰 Propinas' },
+  { href: '/cierre', label: '🔒 Cierre' },
 ]
 
 const LINKS_GARZON = [
@@ -35,7 +46,7 @@ export default function Nav({ active }: { active: string }) {
 
   useEffect(() => {
     const sesion = getSesion()
-    setLinks(sesion?.rol === 'admin' ? LINKS_ADMIN : LINKS_GARZON)
+    setLinks(sesion?.rol === 'admin' ? LINKS_ADMIN : sesion?.rol === 'encargado' ? LINKS_ENCARGADO : LINKS_GARZON)
     const tick = setInterval(() => {
       setHora(new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }))
     }, 1000)

@@ -3,6 +3,7 @@
 //  * Negocio y autor = sesión firmada. El navegador solo dice QUÉ venta, QUÉ trabajador y QUÉ consumos se descontaron.
 //  * Un consumo personal NO es un cobro: no mueve la caja. Solo el administrador marca consumos como descontados.
 import type { SesionA, RespA } from "./abonosServidor";
+import { esGestor } from "./roles";
 
 type Db = { from: (t: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any };
 
@@ -45,7 +46,7 @@ export async function accionConsumo(db: Db, s: SesionA, b: any): Promise<RespA> 
     return desdeRpc(await db.rpc("registrar_consumo_personal", { p_empresa: s.empresa_id, p_venta: b.venta_id, p_trabajador: t, p_por: s.nombre }));
   }
   if (b.accion === "descontar") {
-    if (s.rol !== "admin") return err(403, "Solo el administrador marca consumos como descontados");
+    if (!esGestor(s.rol)) return err(403, "Solo el administrador o encargado marca consumos como descontados");
     if (!Array.isArray(b.ids) || b.ids.length === 0 || b.ids.length > MAX_IDS || !b.ids.every((x: unknown) => typeof x === "string" && UUID.test(x))) return err(400, "Consumos inválidos");
     return desdeRpc(await db.rpc("descontar_consumos_personal", { p_empresa: s.empresa_id, p_ids: Array.from(new Set<string>(b.ids)), p_por: s.nombre }));
   }

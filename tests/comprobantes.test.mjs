@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tipoPorFirma, validarDatosComprobante, soloAdmin, subirComprobante } from "../lib/comprobantesServidor.ts";
+import { tipoPorFirma, validarDatosComprobante, soloGestor, subirComprobante } from "../lib/comprobantesServidor.ts";
 
 const G = "0a183093-70f7-4c7e-8883-2f3056df5ec8";
 
@@ -23,9 +23,9 @@ test("datos del comprobante", () => {
 });
 
 test("solo el administrador", () => {
-  assert.equal(soloAdmin(null).status, 401);
-  assert.equal(soloAdmin({ rol: "garzon", empresa_id: "e", nombre: "Caja" }).status, 403);
-  assert.equal(soloAdmin({ rol: "admin", empresa_id: "e", nombre: "Admin" }), null);
+  assert.equal(soloGestor(null).status, 401);
+  assert.equal(soloGestor({ rol: "garzon", empresa_id: "e", nombre: "Caja" }).status, 403);
+  assert.equal(soloGestor({ rol: "admin", empresa_id: "e", nombre: "Admin" }), null);
 });
 
 test("rechaza archivos que no son imagen ni PDF, sin tocar la base", async () => {

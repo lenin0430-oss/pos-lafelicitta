@@ -1,11 +1,12 @@
 import { randomUUID } from "crypto";
+import { esGestor, type Rol } from "./roles";
 
-// Comprobantes de pago adjuntos a gastos (migración 15). Solo administrador: subir, listar, buscar y ver.
+// Comprobantes de pago adjuntos a gastos (migración 15). Admin o encargado: subir, listar, buscar y ver.
 // Los archivos viven en el bucket PRIVADO "comprobantes"; se muestran con enlaces firmados de corta duración.
 // Adjuntar NO modifica el gasto (sirve también para turnos cerrados).
 
 type Db = { from: (t: string) => any; storage: { from: (b: string) => any } };
-type Ses = { rol: "admin" | "garzon"; empresa_id: string; nombre: string };
+type Ses = { rol: Rol; empresa_id: string; nombre: string };
 export type Resp = { status: number; body: Record<string, unknown> };
 
 export const BUCKET = "comprobantes";
@@ -17,8 +18,8 @@ const EXT: Record<string, string> = {
 const SELECT = "id, gasto_id, numero_operacion, monto, fecha_pago, nota, nombre_archivo, tipo_mime, subido_por, created_at";
 
 const no = (status: number, error: string): Resp => ({ status, body: { ok: false, error } });
-export const soloAdmin = (s: Ses | null): Resp | null =>
-  !s ? no(401, "Sin sesión") : s.rol !== "admin" ? no(403, "Solo el administrador puede ver o subir comprobantes") : null;
+export const soloGestor = (s: Ses | null): Resp | null =>
+  !s ? no(401, "Sin sesión") : !esGestor(s.rol) ? no(403, "Solo el administrador o encargado puede ver o subir comprobantes") : null;
 
 // Tipo real del archivo por sus primeros bytes (no se confía en el nombre ni en lo que diga el navegador).
 export function tipoPorFirma(b: Uint8Array): string | null {

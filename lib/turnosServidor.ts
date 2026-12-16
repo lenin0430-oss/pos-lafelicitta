@@ -2,8 +2,9 @@
 //  * El turno empieza al abrirlo y termina SOLO con cerrarTurno (no hay lógica por fecha ni medianoche).
 //  * Todo se recalcula en la base (funciones turno_*, migración 08) con lo guardado; nada viene del navegador.
 //  * Negocio = sesión firmada: un turno de otro negocio nunca se lee ni se modifica.
+import { esGestor, type Rol } from "./roles";
 type Db = { from: (t: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any };
-export type SesionT = { rol: "admin" | "garzon"; empresa_id: string; nombre: string };
+export type SesionT = { rol: Rol; empresa_id: string; nombre: string };
 export type RespT = { status: number; body: Record<string, unknown> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,12 +48,12 @@ function desdeRpc(r: any): RespT {
 
 // Arqueo ciego: los totales y diferencias ni siquiera se envían al navegador de la cajera.
 export function vistaArqueo(a: any, rol: SesionT['rol']) {
-  if (!a || rol === 'admin') return a;
+  if (!a || esGestor(rol)) return a;
   const { resumen: _r, huella: _h, ...declarado } = a;
   return declarado;
 }
 export function vistaTurno(r: any, rol: SesionT['rol']) {
-  if (rol === 'admin' || !r) return r;
+  if (esGestor(rol) || !r) return r;
   return { turno: r.turno, bloqueos: r.bloqueos ?? [] };
 }
 
@@ -107,7 +108,7 @@ export async function estadoTurno(db: Db, s: SesionT): Promise<RespT> {
 export async function accionTurno(db: Db, s: SesionT, b: any): Promise<RespT> {
   const a = b?.accion;
   // El permiso se comprueba en el servidor; ocultar un botón no protege el cierre.
-  if (["cerrar", "devolver_arqueo"].includes(a) && s.rol !== "admin") return err(403, "Solo el dueño o administrador puede confirmar o devolver un cierre");
+  if (["cerrar", "devolver_arqueo"].includes(a) && !esGestor(s.rol)) return err(403, "Solo el dueño o encargado puede confirmar o devolver un cierre");
   if (a === "abrir") {
     const fondo = entero(b.fondo);
     if (fondo === null) return err(400, "Fondo inválido");
@@ -147,10 +148,10 @@ export async function accionTurno(db: Db, s: SesionT, b: any): Promise<RespT> {
     }
     // Lo que la cajera tenía en pantalla: si cambió en el servidor, la base rechaza el cierre y devuelve las cifras nuevas.
     const visto: Record<string, number> = {};
-    if (s.rol === 'admin') for (const m of MEDIOS_CONTADOS) { const v = enteroConSigno(b.esperado_visto?.[m]); if (v === null) return err(400, "Falta el resumen que se está confirmando"); visto[m] = v; }
+    if (esGestor(s.rol)) for (const m of MEDIOS_CONTADOS) { const v = enteroConSigno(b.esperado_visto?.[m]); if (v === null) return err(400, "Falta el resumen que se está confirmando"); visto[m] = v; }
     const notas = typeof b.notas === "string" ? b.notas.trim().slice(0, 500) : null;
     if (contados.efectivo === undefined) return err(400, "Falta contar el efectivo");
-    const r = desdeRpc(await db.rpc("turno_presentar_arqueo", { p_empresa: s.empresa_id, p_turno: turno, p_contados: contados, p_notas: notas, p_clave: b.clave, p_por: s.nombre, p_esperado_visto: s.rol === 'admin' ? visto : null }));
+    const r = desdeRpc(await db.rpc("turno_presentar_arqueo", { p_empresa: s.empresa_id, p_turno: turno, p_contados: contados, p_notas: notas, p_clave: b.clave, p_por: s.nombre, p_esperado_visto: esGestor(s.rol) ? visto : null }));
     if (r.body.arqueo) r.body.arqueo = vistaArqueo(r.body.arqueo, s.rol);
     if (r.body.resumen) r.body.resumen = vistaTurno(r.body.resumen, s.rol);
     return r;
@@ -160,7 +161,7 @@ export async function accionTurno(db: Db, s: SesionT, b: any): Promise<RespT> {
 
 // Historial auditable: últimos cierres del negocio con esperado/contado/diferencia por medio.
 export async function historialTurnos(db: Db, s: SesionT): Promise<RespT> {
-  if (s.rol !== 'admin') return err(403, "Solo el dueño puede consultar los cierres y sus diferencias");
+  if (!esGestor(s.rol)) return err(403, "Solo el dueño o encargado puede consultar los cierres y sus diferencias");
   const c = await db.from("cierres_turno").select("id,numero_cierre,turno_id,fecha_apertura,apertura_at,cierre_at,fondo_contado,cerrado_por,notas,con_pendientes,resumen").eq("empresa_id", s.empresa_id).order("cierre_at", { ascending: false }).limit(30);
   const ids = (c?.data ?? []).map((x: any) => x.id);
   const m = ids.length ? await db.from("cierres_turno_medios").select("cierre_id,medio,esperado,contado,diferencia").in("cierre_id", ids) : { data: [] };

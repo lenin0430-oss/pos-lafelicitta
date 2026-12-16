@@ -28,7 +28,7 @@ export function autorizarCierreWhatsapp(
   if (!sesion) return { ok: false, status: 401, error: "Sin sesión" };
   if (!cfg.botConfigurado || !cfg.empresaPermitida) return { ok: false, status: 503, error: "Notificaciones no configuradas" };
   // Autorización: solo usuarios del negocio vinculado a este bot, con rol de caja o administración.
-  if (sesion.empresa_id !== cfg.empresaPermitida || !["admin", "garzon"].includes(sesion.rol)) {
+  if (sesion.empresa_id !== cfg.empresaPermitida || !["admin", "encargado", "garzon"].includes(sesion.rol)) {
     return { ok: false, status: 403, error: "No autorizado" };
   }
   if (typeof datos !== "object" || datos === null || Array.isArray(datos)) return { ok: false, status: 400, error: "Datos inválidos" };

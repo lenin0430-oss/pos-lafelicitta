@@ -2,12 +2,13 @@
 // Lee una cookie HttpOnly firmada (HMAC) emitida por /api/auth/login.
 // Nunca usa headers, query ni body enviados por el cliente.
 import { createHmac, timingSafeEqual } from "crypto";
+import type { Rol } from "./roles";
 
 export const COOKIE_SESION = "lf_srv";
 export const DURACION_SESION_S = 12 * 60 * 60; // igual que lib/auth.ts
 
 export type SesionServidor = {
-  rol: "admin" | "garzon";
+  rol: Rol;
   nombre: string;
   empresa_id: string;
   expira: number;

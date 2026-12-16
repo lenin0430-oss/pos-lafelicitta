@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { getEmpresaIdActual, getSesion, esAdmin } from '@/lib/auth'
+import { getEmpresaIdActual, getSesion, esAdmin, puedeGestionar } from '@/lib/auth'
 import Nav from '@/components/Nav'
 import AuthGuard from '@/components/AuthGuard'
 
@@ -57,7 +57,7 @@ export default function GastosPage() {
   const [filtroCategoria, setFiltroCategoria] = useState('todas')
   const [filtroCajero, setFiltroCajero] = useState('todos')
 
-  // Comprobantes (solo admin): adjuntos por gasto, búsqueda y visor
+  // Comprobantes (admin o encargado): adjuntos por gasto, búsqueda y visor
   const [comps, setComps] = useState<Record<string, Comprobante[]>>({})
   const [archivoForm, setArchivoForm] = useState<File | null>(null)
   const [opForm, setOpForm] = useState('')
@@ -73,7 +73,8 @@ export default function GastosPage() {
   const [visor, setVisor] = useState<{ url: string; nombre: string; pdf: boolean; c: Comprobante } | null>(null)
 
   const sesion = getSesion()
-  const isAdmin = esAdmin()
+  const isAdmin = esAdmin()          // solo el dueño borra
+  const gestor = puedeGestionar()     // dueño o encargado: sin PIN y con comprobantes
 
   useEffect(() => { cargarGastos() }, [filtroFecha, filtroCategoria, filtroCajero])
   useEffect(() => { cargarPendientes() }, [])
@@ -121,7 +122,7 @@ export default function GastosPage() {
     const { data } = await query
     setGastos(data || [])
     setCargando(false)
-    if (esAdmin()) cargarComprobantes((data || []).map((g: Gasto) => g.id))
+    if (puedeGestionar()) cargarComprobantes((data || []).map((g: Gasto) => g.id))
   }
 
   async function cargarComprobantes(ids: string[]) {
@@ -232,7 +233,7 @@ export default function GastosPage() {
     const montoNum = parseInt(monto)
 
     // Si monto >= 10000 y no es admin, pedir PIN
-    if (montoNum >= 30000 && !isAdmin) {
+    if (montoNum >= 30000 && !gestor) {
       setGastoPendiente({ categoria, descripcion, monto: montoNum })
       setEsperandoPin(true)
       return
@@ -312,7 +313,7 @@ export default function GastosPage() {
             </div>
             <div style={{ marginBottom: 16 }}>
               <label style={{ fontSize: 11, color: 'var(--muted)', display: 'block', marginBottom: 5 }}>
-                Monto {parseInt(monto) >= 30000 && !isAdmin && <span style={{ color: 'var(--warning)', fontSize: 11 }}> — requiere PIN admin</span>}
+                Monto {parseInt(monto) >= 30000 && !gestor && <span style={{ color: 'var(--warning)', fontSize: 11 }}> — requiere PIN admin</span>}
               </label>
               <input type="number" value={monto} onChange={e => setMonto(e.target.value)} placeholder="0" style={inp} />
             </div>
@@ -325,7 +326,7 @@ export default function GastosPage() {
                   style={{ flex: '1 1 30%', padding: '10px', borderRadius: 8, cursor: 'pointer', fontFamily: 'var(--font)', fontSize: 13, border: '1px solid ' + (activo ? 'var(--gold)' : 'var(--border)'), background: activo ? 'var(--gold)' : 'transparent', color: activo ? 'var(--on-accent)' : 'var(--muted)', fontWeight: activo ? 700 : 400 }}>{label}</button>
               })}
             </div>
-            {isAdmin && (
+            {gestor && (
               <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <label style={{ ...inp, cursor: 'pointer', fontSize: 13, color: archivoForm ? 'var(--green)' : 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   📎 {archivoForm ? archivoForm.name : 'Adjuntar comprobante'}
@@ -379,7 +380,7 @@ export default function GastosPage() {
                   <div style={{ fontSize: 12, color: 'var(--muted)' }}>{p.gastos} gasto(s)</div>
                 </div>
                 <div style={{ fontFamily: 'var(--mono)', fontWeight: 700, color: 'var(--gold)' }}>{fmt(p.pendiente)}</div>
-                {isAdmin && (
+                {gestor && (
                   <button onClick={() => pagarA(p.persona, p.pendiente)} disabled={pagando === p.persona}
                     style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: 'var(--green)', color: '#fff', fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--font)' }}>
                     {pagando === p.persona ? '...' : 'Pagar'}
@@ -390,8 +391,8 @@ export default function GastosPage() {
           </div>
         )}
 
-        {/* Buscar comprobantes (solo admin) */}
-        {isAdmin && (
+        {/* Buscar comprobantes (admin o encargado) */}
+        {gestor && (
           <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 16, marginBottom: 16 }}>
             <div style={{ fontSize: 12, color: 'var(--muted)', letterSpacing: 1, textTransform: 'uppercase' as const, marginBottom: 10 }}>📎 Buscar comprobante</div>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -468,7 +469,7 @@ export default function GastosPage() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontFamily: 'var(--mono)', color: g.monto >= 10000 ? 'var(--warning)' : 'var(--gold)', fontWeight: 700 }}>{fmt(g.monto)}</span>
-                {isAdmin && (comps[g.id]?.length
+                {gestor && (comps[g.id]?.length
                   ? <button onClick={() => verComprobante(comps[g.id][0])} title="Ver comprobante" style={{ background: 'transparent', border: '1px solid var(--green)', borderRadius: 6, color: 'var(--green)', cursor: 'pointer', fontSize: 13, padding: '2px 6px' }}>📎{comps[g.id].length > 1 ? comps[g.id].length : ''}</button>
                   : <button onClick={() => { setAdjuntarA(g); setAdjMonto(String(g.monto)) }} title="Adjuntar comprobante" style={{ background: 'transparent', border: '1px dashed var(--border)', borderRadius: 6, color: 'var(--muted)', cursor: 'pointer', fontSize: 13, padding: '2px 6px' }}>+📎</button>)}
                 {isAdmin && (

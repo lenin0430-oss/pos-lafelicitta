@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Nav from '@/components/Nav'
 import AuthGuard from '@/components/AuthGuard'
-import { getSesion } from '@/lib/auth'
+import { puedeGestionar } from '@/lib/auth'
 import { EVENTO_CONSUMOS } from '@/components/AvisoConsumos'
 import type { TrabajadorPendiente } from '@/lib/consumoPersonalServidor'
 
@@ -34,7 +34,7 @@ export default function ConsumosPage() {
     } catch (e: unknown) { avisar((e as Error).message, 'err') }
     setCargando(false)
   }, [])
-  useEffect(() => { setEsAdmin(getSesion()?.rol === 'admin'); cargar() }, [cargar])
+  useEffect(() => { setEsAdmin(puedeGestionar()); cargar() }, [cargar])
 
   const armar = (g: TrabajadorPendiente, descontado: boolean): Comprobante => ({ trabajador: g.trabajador, total: g.total, consumos: g.consumos, descontado, emitido: new Date().toISOString() })
 
@@ -77,7 +77,7 @@ export default function ConsumosPage() {
               <span style={{ fontSize: 13, color: 'var(--muted)' }}>Total por descontar ({grupos.length} {grupos.length === 1 ? 'trabajador' : 'trabajadores'})</span>
               <span style={{ fontFamily: 'var(--mono)', fontSize: 22, fontWeight: 700, color: 'var(--red)' }}>{fmt(total)}</span>
             </div>
-            {!esAdmin && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>Solo el administrador marca los consumos como descontados.</div>}
+            {!esAdmin && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>Solo el administrador o encargado marca los consumos como descontados.</div>}
             {grupos.map(g => (
               <div key={g.trabajador} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 16, marginBottom: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>

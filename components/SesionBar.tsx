@@ -15,7 +15,7 @@ export default function SesionBar() {
   return (
     <div className="session-bar" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
       <span className="session-name" title={sesion.nombre} style={{ fontSize: 12, color: 'var(--muted)' }}>
-        {sesion.rol === 'admin' ? '🔐' : '👤'} {sesion.nombre}
+        {sesion.rol === 'admin' ? '🔐' : sesion.rol === 'encargado' ? '🔑' : '👤'} {sesion.nombre}
       </span>
       <button
         onClick={cerrarSesion}

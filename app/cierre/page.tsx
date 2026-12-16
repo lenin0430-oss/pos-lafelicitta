@@ -54,6 +54,7 @@ export default function CierrePage() {
   const [ticket, setTicket] = useState<{ resumen: Resumen; contados: Record<string, number>; conPendientes: boolean; reimpresion: boolean; auto: boolean } | null>(null)
   const [aviso, setAviso] = useState<{ ok: boolean; msg?: string } | null>(null)
   const [hist, setHist] = useState<Cierre[]>([])
+  // 'admin' aquí = quien puede cerrar (dueño o encargado); el servidor vuelve a comprobarlo.
   const [rol, setRol] = useState<'admin' | 'garzon'>('garzon')
   const [arqueo, setArqueo] = useState<Arqueo | null>(null)
   const [motivoDevolucion, setMotivoDevolucion] = useState('')
@@ -64,13 +65,13 @@ export default function CierrePage() {
   const cargar = useCallback(async () => {
     const r = await api('GET')
     if (r.ok) {
-      setRol(r.rol === 'admin' ? 'admin' : 'garzon'); setArqueo(r.arqueo ?? null)
+      setRol(r.rol === 'admin' || r.rol === 'encargado' ? 'admin' : 'garzon'); setArqueo(r.arqueo ?? null)
       const firma = abierto_(r) && r.resumen.esperado ? JSON.stringify(r.resumen.esperado) : ''
       if (visto.current && firma && visto.current !== firma) { setConfirmando(false); setMsg({ t: 'Entraron cobros o gastos nuevos en este turno. Revisa las cifras actualizadas antes de cerrar.', ok: false }) }
       visto.current = firma
       setRes(r.resumen ?? null); setAbierto(Boolean(r.abierto)); setPorConc(r.por_conciliar ?? []); setConfirmados(r.point_confirmados ?? [])
     } else setMsg({ t: r.error ?? 'No se pudo leer el turno', ok: false })
-    if (r.ok && r.rol === 'admin') {
+    if (r.ok && (r.rol === 'admin' || r.rol === 'encargado')) {
       const h = await api('GET', undefined, '?historial=1')
       if (h.ok) setHist(h.cierres)
     } else setHist([])

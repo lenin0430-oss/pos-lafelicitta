@@ -2,8 +2,9 @@
 //  * Todo se decide en la base (funciones registrar_abono / cobrar_saldo, migración 11) con lo guardado: bloquean la venta, exigen turno abierto
 //    y escriben el dinero en el turno en que de verdad entra. Nada de importes o estados viene del navegador.
 //  * Negocio y autor = sesión firmada. El navegador solo dice QUÉ venta, CUÁNTO y con QUÉ medio.
+import type { Rol } from "./roles";
 type Db = { from: (t: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any };
-export type SesionA = { rol: "admin" | "garzon"; empresa_id: string; nombre: string };
+export type SesionA = { rol: Rol; empresa_id: string; nombre: string };
 export type RespA = { status: number; body: Record<string, unknown> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

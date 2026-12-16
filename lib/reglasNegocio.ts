@@ -2,6 +2,8 @@
 // La puerta de datos (datosAutorizados.ts) las usa para decidir QUÉ campos y QUÉ acciones permite cada rol.
 // Lo que el navegador envíe fuera de estas listas se rechaza; autor, fechas y estado inicial los fija el servidor.
 
+import { esGestor, type Rol } from "./roles";
+
 export type Fila = Record<string, unknown>;
 export type Resultado<T> = { ok: true; valor: T } | { ok: false; status: number; error: string };
 const ok = <T,>(valor: T): Resultado<T> => ({ ok: true, valor });
@@ -73,7 +75,7 @@ export type Chequeo =
   | "total_coincide_mixto"      // si el medio es Mixto, la suma debe ser igual al total guardado
   | "venta_del_negocio";        // venta_id referenciado pertenece al negocio
 
-export type Sesion = { rol: "admin" | "garzon"; empresa_id: string; nombre?: string };
+export type Sesion = { rol: Rol; empresa_id: string; nombre?: string };
 export type ResultadoCampos = { filas: Fila[]; accion: Accion; chequeos: Chequeo[]; filtrosExtra: { m: string; a: unknown[] }[] };
 
 const ahora = () => new Date().toISOString();
@@ -202,4 +204,4 @@ export function validarGasto(b: unknown): Resultado<{ categoria: string; descrip
   return ok({ categoria: b.categoria as string, descripcion: (b.descripcion as string).trim(), monto: b.monto as number,
               afecto_caja: pagadoPor ? false : b.afecto_caja !== false, pagado_por: pagadoPor });
 }
-export const gastoRequiereAprobacion = (rol: Sesion["rol"], monto: number) => rol !== "admin" && monto >= UMBRAL_GASTO_SIN_APROBACION;
+export const gastoRequiereAprobacion = (rol: Sesion["rol"], monto: number) => !esGestor(rol) && monto >= UMBRAL_GASTO_SIN_APROBACION;

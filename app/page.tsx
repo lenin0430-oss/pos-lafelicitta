@@ -3,7 +3,7 @@ import { estadoPagoParaMetodo, esCortesia } from '@/lib/estados'
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { MENU, MESAS, METODOS_PAGO, CATEGORIAS, cargarDatosEmpresa, type Producto } from '@/lib/menu'
-import { getEmpresaIdActual, getSesion } from '@/lib/auth'
+import { getEmpresaIdActual, getSesion, puedeGestionar } from '@/lib/auth'
 import { huellaComanda, crearGestorIntenciones, recuperarPendiente, resolverHuerfanas, guardarComandaIdempotente, type Canal } from '@/lib/intencionComanda'
 import AuthGuard from '@/components/AuthGuard'
 import { componerCliente } from '@/lib/clienteAbono'
@@ -75,7 +75,8 @@ export default function CajaPage() {
   const [propinaMonto, setPropinaMonto] = useState('')
   const [propinaEmpleado, setPropinaEmpleado] = useState('')
 
-  const esAdmin = getSesion()?.rol === 'admin'
+  const esDueno = getSesion()?.rol === 'admin'
+  const esAdmin = puedeGestionar() // dueño o encargado
   const empresaNombre = useEmpresaNombre('LA FELICITTA')
   const empresaLogo = useEmpresaLogo('/logo-lafelicitta.png')
 
@@ -187,9 +188,8 @@ export default function CajaPage() {
   }
 
   async function verificarApertura() {
-    const sesion = getSesion()
     const empresaId = await getEmpresaIdActual()
-    if (!empresaId) { setCajaAbierta(sesion?.rol === 'admin'); return }
+    if (!empresaId) { setCajaAbierta(puedeGestionar()); return }
     const { data, error } = await supabase
       .from('aperturas_caja')
       .select('id')
@@ -199,7 +199,7 @@ export default function CajaPage() {
       .limit(1)
     const hay = !!(data && data.length > 0)
     if (!error) setTurnoAbierto(hay)
-    setCajaAbierta(sesion?.rol === 'admin' ? true : (error ? false : hay))
+    setCajaAbierta(puedeGestionar() ? true : (error ? false : hay))
   }
 
   const total = items.reduce((s, i) => s + i.producto.precio * i.cantidad, 0)
@@ -815,9 +815,9 @@ export default function CajaPage() {
           {[['/', '🧾'], ['/cocina', '🍳'], ['/gastos', '💸'], ['/propinas', '💰'], ['/consumos', '🍽️'], ['/reportes', '📊']].map(([href, icon]) => (
             <a key={href} href={href} style={{ padding: '6px 10px', borderRadius: 8, background: href === '/' ? 'var(--gold)' : 'transparent', color: href === '/' ? 'var(--on-accent)' : 'var(--on-navy-muted)', fontSize: 14, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{icon} {({'/':'Caja','/cocina':'Cocina','/gastos':'Gastos','/propinas':'Propinas','/consumos':'Consumos','/reportes':'Reportes'} as Record<string,string>)[href]}</a>
           ))}
-          {esAdmin && <a href="/prestamos" style={{ padding: '6px 10px', borderRadius: 8, background: 'transparent', color: 'var(--on-navy-muted)', fontSize: 14, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>🤝 Préstamos</a>}
+          {esDueno && <a href="/prestamos" style={{ padding: '6px 10px', borderRadius: 8, background: 'transparent', color: 'var(--on-navy-muted)', fontSize: 14, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>🤝 Préstamos</a>}
           {esAdmin && <a href="/cierre" style={{ padding: '6px 10px', borderRadius: 8, background: 'transparent', color: '#86EFAC', fontSize: 14, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>🔓 Cierre</a>}
-          {esAdmin && <a href="/configuracion/mercadopago" title="Mercado Pago" style={{ padding: '6px 10px', borderRadius: 8, background: 'transparent', color: 'var(--muted)', fontSize: 14, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>💳 Mercado Pago</a>}
+          {esDueno && <a href="/configuracion/mercadopago" title="Mercado Pago" style={{ padding: '6px 10px', borderRadius: 8, background: 'transparent', color: 'var(--muted)', fontSize: 14, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>💳 Mercado Pago</a>}
         </nav>
         <div className="pos-header-status">
           {mensaje && <span style={{ fontSize: 12, color: mensaje.tipo === 'ok' ? 'var(--green)' : 'var(--red)', background: 'var(--surface2)', padding: '3px 8px', borderRadius: 12, border: `1px solid ${mensaje.tipo === 'ok' ? 'var(--green)' : 'var(--red)'}` }}>{mensaje.txt}</span>}

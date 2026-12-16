@@ -7,7 +7,8 @@ import { reglasVentas, reglasPropinas, reglasCaja, reglasGenericas, type Accion,
 //  - fuerza el filtro del negocio y vuelve a ensamblar la consulta en un orden canónico.
 // Lo que no está en esta lista NO se puede hacer desde el navegador.
 
-export type Rol = "admin" | "garzon";
+import type { Rol } from "./roles";
+export type { Rol };
 export type Paso = { m: string; a: unknown[] };
 export type Solicitud = { tabla: string; pasos: Paso[] };
 export type SesionDatos = { rol: Rol; empresa_id: string; nombre?: string };
@@ -17,7 +18,8 @@ export type Plan =
   | { ok: false; status: number; error: string };
 
 const A: Rol[] = ["admin"];
-const AG: Rol[] = ["admin", "garzon"];
+const AG: Rol[] = ["admin", "encargado", "garzon"];
+const AE: Rol[] = ["admin", "encargado"];
 type Regla = { clave: "empresa_id" | "id"; ops: Partial<Record<Operacion, Rol[]>>; embeds?: string[] };
 const todoAdmin = { select: A, insert: A, update: A, delete: A };
 
@@ -26,7 +28,7 @@ export const REGLAS: Record<string, Regla> = {
   ventas: { clave: "empresa_id", ops: { select: AG, insert: AG, update: AG, delete: A } },
   // Abrir/cerrar turno y el cierre NO son genéricos: solo /api/turno (funciones turno_*). Aquí solo lectura.
   aperturas_caja: { clave: "empresa_id", ops: { select: AG } },
-  cierres_caja: { clave: "empresa_id", ops: { select: A } },
+  cierres_caja: { clave: "empresa_id", ops: { select: AE } },
   // Gastos: el alta NO es genérica; la hace el caso de uso /api/gastos (aprobación de admin verificada en el servidor).
   gastos: { clave: "empresa_id", ops: { select: AG, delete: A } },
   propinas: { clave: "empresa_id", ops: { select: AG, insert: AG, delete: A } },
