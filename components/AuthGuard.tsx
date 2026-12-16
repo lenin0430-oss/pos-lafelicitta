@@ -1,10 +1,11 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { getSesion, cerrarSesion, type Rol } from '@/lib/auth'
+import { getSesion, type Rol } from '@/lib/auth'
+import { esGestor } from '@/lib/roles'
 
 interface Props {
   children: React.ReactNode
-  rolRequerido?: Rol // si no se pasa, cualquier rol puede entrar
+  rolRequerido?: Rol | 'gestor' // 'gestor' = dueño o encargado; si no se pasa, cualquier rol puede entrar
 }
 
 export default function AuthGuard({ children, rolRequerido }: Props) {
@@ -19,7 +20,7 @@ export default function AuthGuard({ children, rolRequerido }: Props) {
       return
     }
 
-    if (rolRequerido && sesion.rol !== rolRequerido) {
+    if (rolRequerido && !(rolRequerido === 'gestor' ? esGestor(sesion.rol) : sesion.rol === rolRequerido)) {
       // No tiene permiso — redirigir a caja
       window.location.href = '/'
       return

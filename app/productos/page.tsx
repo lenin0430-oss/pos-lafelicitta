@@ -120,7 +120,7 @@ export default function ProductosPage() {
   const inp: React.CSSProperties = { background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', padding: '9px 10px', fontFamily: 'var(--font)', fontSize: 13, outline: 'none', width: '100%', boxSizing: 'border-box' }
   const label: React.CSSProperties = { display: 'block', fontSize: 11, color: 'var(--muted)', marginBottom: 5, letterSpacing: 1, textTransform: 'uppercase', fontWeight: 700 }
   return (
-    <AuthGuard rolRequerido="admin">
+    <AuthGuard rolRequerido="gestor">
       <main style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', paddingBottom: 70 }}>
         <Nav active="/productos" />
         <div style={{ maxWidth: 980, margin: '0 auto', padding: '20px 14px' }}>

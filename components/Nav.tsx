@@ -25,8 +25,10 @@ const LINKS_ENCARGADO = [
   { href: '/cocina', label: '🍳 Cocina' },
   { href: '/por-cobrar', label: '🧾 Por cobrar' },
   { href: '/consumos', label: '🍽️ Consumos' },
+  { href: '/productos', label: '🏷️ Productos' },
   { href: '/gastos', label: '💸 Gastos' },
   { href: '/propinas', label: '💰 Propinas' },
+  { href: '/reportes', label: '📊 Ventas' },
   { href: '/cierre', label: '🔒 Cierre' },
 ]
 

@@ -84,7 +84,7 @@ export default function UsuariosPage() {
           <label style={{ fontSize: 13 }}>Nombre<input style={inp} value={nombre} onChange={e => setNombre(e.target.value)} maxLength={60} /></label>
           <label style={{ fontSize: 13, display: 'block', marginTop: 10 }}>Tipo
             <select style={inp} value={rol} onChange={e => setRol(e.target.value as 'encargado' | 'garzon')}>
-              <option value="encargado">Encargada/o: caja, cocina, cierre, gastos y comprobantes</option>
+              <option value="encargado">Encargada/o: caja, cierre, gastos, vouchers, productos y ventas</option>
               <option value="garzon">Cajera/o: caja y cocina</option>
             </select></label>
           <label style={{ fontSize: 13, display: 'block', marginTop: 10 }}>PIN (4 números)

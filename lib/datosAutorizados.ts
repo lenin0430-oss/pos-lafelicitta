@@ -32,7 +32,7 @@ export const REGLAS: Record<string, Regla> = {
   // Gastos: el alta NO es genérica; la hace el caso de uso /api/gastos (aprobación de admin verificada en el servidor).
   gastos: { clave: "empresa_id", ops: { select: AG, delete: A } },
   propinas: { clave: "empresa_id", ops: { select: AG, insert: AG, delete: A } },
-  productos: { clave: "empresa_id", ops: { select: AG, insert: A, update: A }, embeds: ["categorias"] },
+  productos: { clave: "empresa_id", ops: { select: AG, insert: AE, update: AE }, embeds: ["categorias"] },
   categorias: { clave: "empresa_id", ops: { select: AG, insert: A, update: A } },
   mesas: { clave: "empresa_id", ops: { select: AG } },
   configuracion_empresa: { clave: "empresa_id", ops: { select: AG } },

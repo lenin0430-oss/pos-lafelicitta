@@ -46,9 +46,12 @@ test("encargada: gastos grandes sin PIN, comprobantes y cierre; la caja no", asy
   assert.ok("esperado" in vistaTurno({ turno: {}, esperado: {} }, "encargado")); assert.ok(!("esperado" in vistaTurno({ turno: {}, esperado: {} }, "garzon")));
 });
 
-test("encargada NO borra, NO cambia precios, NO corrige pagos, NO maneja préstamos ni usuarios", async () => {
+test("encargada cambia precios y agrega productos, pero NO borra, NO corrige pagos, NO maneja préstamos ni usuarios", async () => {
   for (const t of ["ventas", "gastos", "propinas"]) assert.equal(planificar(enc, sol(t, ["delete"], ["eq", "id", ID])).status, 403, t);
-  assert.equal(planificar(enc, sol("productos", ["update", { precio: 1 }], ["eq", "id", ID])).status, 403);
+  assert.equal(planificar(enc, sol("productos", ["update", { precio: 1000 }], ["eq", "id", ID])).ok, true);
+  assert.equal(planificar(enc, sol("productos", ["insert", { nombre: "Nuevo", precio: 1000 }])).ok, true);
+  assert.equal(planificar(enc, sol("productos", ["delete"], ["eq", "id", ID])).status, 403);
+  assert.equal(planificar(caja, sol("productos", ["update", { precio: 1000 }], ["eq", "id", ID])).status, 403);
   assert.equal(planificar(enc, sol("ventas", ["update", { metodo_pago: "Efectivo" }], ["eq", "id", ID])).status, 403);
   assert.equal(planificar(enc, sol("usuarios", ["select", "*"])).status, 403);
   assert.equal(planificar(enc, sol("ventas", ["select", "*"])).ok, true);
